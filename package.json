@@ -173,13 +173,14 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"@release-it/keep-a-changelog": "^8.0.0",
+		"@release-it/keep-a-changelog": "^8.0.1",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "16.18.101",
 		"@types/sinon": "^22.0.2",
 		"@types/vscode": "1.71.x",
 		"@typescript-eslint/eslint-plugin": "^8.67.0",
 		"@typescript-eslint/parser": "^8.67.0",
+		"@typescript/native": "npm:typescript@^7.1.2",
 		"@vscode/test-electron": "^3.1.0",
 		"@vscode/vsce": "^3.7.1",
 		"esbuild": "^0.28.2",
@@ -192,7 +193,7 @@
 		"release-it": "^21.0.1",
 		"rimraf": "^6.1.5",
 		"sinon": "^22.1.0",
-		"typescript": "^7.1.2",
-		"typescript-eslint": "^8.66.0"
+		"typescript": "npm:@typescript/typescript6@^6.0.2",
+		"typescript-eslint": "^8.76.0"
 	}
 }
