@@ -19,7 +19,7 @@ const realHome = os.userInfo().homedir
  * launched as a GUI application rather than from a terminal.  The list covers:
  *   - per-user Nix profiles (classic and nix-darwin)
  *   - system-wide Nix default profile
- *   - NixOS / nix-darwin system packages
+ *   - NixOS wrappers before NixOS / nix-darwin system packages
  *   - Homebrew on Apple Silicon and Intel Macs
  *   - standard system locations that GUI apps on macOS routinely miss
  */
@@ -27,6 +27,7 @@ const extraPaths = [
 	path.join(realHome, '.nix-profile', 'bin'),
 	`/etc/profiles/per-user/${os.userInfo().username}/bin`,
 	'/nix/var/nix/profiles/default/bin',
+	'/run/wrappers/bin',
 	'/run/current-system/sw/bin',
 	'/opt/homebrew/bin',
 	'/opt/homebrew/sbin',
@@ -39,7 +40,8 @@ const extraPaths = [
  * Returns an augmented PATH that prepends well-known Nix binary directories to
  * the current PATH.  This ensures that `devenv` and tools it depends on (e.g.
  * `git`) can be found even when VS Code is launched as a GUI app without the
- * Nix profile sourced.
+ * Nix profile sourced.  On NixOS, wrapper binaries must precede system binaries
+ * so commands such as `sudo` resolve to their setuid wrappers.
  */
 export function augmentedPath(): string {
 	const current = process.env['PATH'] ?? ''
@@ -235,7 +237,11 @@ type VariableEntry =
 	| { type: 'unset' }
 	| { type: 'var' | 'array' | 'unknown' }
 
-function parse(stdout: string): Data {
+/**
+ * Parses `devenv print-dev-env --json` output into the environment applied by
+ * the extension.  Exported for unit tests.
+ */
+export function parse(stdout: string): Data {
 	if (!stdout) return new Map()
 	const record = JSON.parse(stdout) as { variables: Record<string, VariableEntry> }
 	const entries: [string, string | null][] = []
@@ -270,7 +276,10 @@ function parse(stdout: string): Data {
  * Variables that are set by the Nix build sandbox and must never be applied to
  * a live VS Code / terminal session.  Applying them causes breakage such as:
  *   - HOME=/homeless-shelter  → mkdir/touch errors, git failures
+ *   - SHELL from stdenv       → devenv shell starts the wrong shell
  *   - TMP/TMPDIR pointing at a non-existent sandbox directory
+ *   - TZ=UTC                  → terminal dates ignore the user's local timezone
+ *   - TERM from stdenv        → overwrites the terminal emulator's value
  *
  * PATH is handled separately in parse(): devenv's PATH entries are prepended
  * to the real system PATH rather than replacing it wholesale.
@@ -280,10 +289,13 @@ function parse(stdout: string): Data {
  */
 const sandboxVariables = new Set([
 	'HOME',
+	'SHELL',
+	'TERM',
 	'TMP',
 	'TMPDIR',
 	'TEMP',
 	'TEMPDIR',
+	'TZ',
 	'NIX_BUILD_TOP',
 	'NIX_LOG_FD',
 	'NIX_STORE',

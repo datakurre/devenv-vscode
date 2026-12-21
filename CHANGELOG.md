@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
 ## [Unreleased]
+### Fixed
+- Fix PATH ordering so NixOS wrapped executables in `/run/wrappers/bin` take precedence over `/run/current-system/sw/bin` (fixes #125).
+- Filter build-sandbox `SHELL`, `TERM`, and `TZ` values from the live VS Code and terminal environments (fixes #136).
 
 ## [0.7.1] - 2026-08-06
 ### Fixed
