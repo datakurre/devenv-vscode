@@ -24,6 +24,39 @@ describe('devenv in the test workspace', function () {
 		assert.equal(data.get('VARIABLE'), undefined)
 	})
 
+	it('puts NixOS wrapper binaries before system binaries in PATH', function () {
+		sinon.replace(config.path.nixBinPaths, 'get', () => [])
+		const pathEntries = devenv.augmentedPath().split(path.delimiter)
+		const wrappersIndex = pathEntries.indexOf('/run/wrappers/bin')
+		const systemIndex = pathEntries.indexOf('/run/current-system/sw/bin')
+		assert.ok(wrappersIndex >= 0, 'NixOS wrapper path should be present')
+		assert.ok(systemIndex >= 0, 'NixOS system path should be present')
+		assert.ok(wrappersIndex < systemIndex, 'NixOS wrappers should take precedence over system binaries')
+	})
+
+	it('keeps configured Nix binary paths before the default paths', function () {
+		const customPath = '/custom/nix/bin'
+		sinon.replace(config.path.nixBinPaths, 'get', () => [customPath])
+		assert.equal(devenv.augmentedPath().split(path.delimiter)[0], customPath)
+	})
+
+	it('puts NixOS wrapper binaries before system binaries in the dumped PATH', function () {
+		sinon.replace(config.path.nixBinPaths, 'get', () => [])
+		const data = devenv.parse(
+			JSON.stringify({
+				variables: {
+					PATH: { type: 'exported', value: '/nix/store/package/bin' },
+				},
+			}),
+		)
+		const pathEntries = data.get('PATH')?.split(path.delimiter) ?? []
+		const wrappersIndex = pathEntries.indexOf('/run/wrappers/bin')
+		const systemIndex = pathEntries.indexOf('/run/current-system/sw/bin')
+		assert.ok(wrappersIndex >= 0, 'NixOS wrapper path should be present')
+		assert.ok(systemIndex >= 0, 'NixOS system path should be present')
+		assert.ok(wrappersIndex < systemIndex, 'NixOS wrappers should take precedence over system binaries')
+	})
+
 	it('fails when the devenv executable is missing', async function () {
 		const missing = '/missing/executable'
 		sinon.replace(config.path.executable, 'get', () => missing)
@@ -44,6 +77,32 @@ describe('devenv in the test workspace', function () {
 		// The test workspace has no .env file; parseDotEnv must swallow the ENOENT
 		const data = await devenv.dump()
 		assert.ok(data instanceof Map)
+	})
+})
+
+describe('isInternal', function () {
+	it('filters build-sandbox variables from the live environment', function () {
+		for (const key of [
+			'HOME',
+			'NIX_BUILD_TOP',
+			'NIX_ENFORCE_PURITY',
+			'NIX_LOG_FD',
+			'SHELL',
+			'TEMP',
+			'TEMPDIR',
+			'TERM',
+			'TMP',
+			'TMPDIR',
+			'TZ',
+		]) {
+			assert.equal(devenv.isInternal(key), true, `${key} should be internal`)
+		}
+	})
+
+	it('keeps devenv runtime variables available', function () {
+		for (const key of ['DEVENV_ROOT', 'DEVENV_STATE', 'DEVENV_DOTFILE']) {
+			assert.equal(devenv.isInternal(key), false, `${key} should not be internal`)
+		}
 	})
 })
 
